@@ -31,16 +31,16 @@
 
 - 📈 **EMA crossover core** — long on fast-over-slow, short on fast-under-slow, evaluated on confirmed bars.
 - 🔀 **Selectable MA type** — EMA, SMA, WMA, RMA, or HMA, on any source.
-- 🧭 **HTF trend filter** — only take longs above (and shorts below) a higher-timeframe trend EMA (no-lookahead, repaint-safe).
+- 🧭 **HTF trend filter** — only take longs above (and shorts below) a higher-timeframe trend EMA, read from the last *closed* HTF bar so history and realtime agree (repaint-safe).
 - 📊 **RSI filter** — independent long/short momentum thresholds.
 - 💪 **ADX filter** — only trade when trend strength clears a minimum.
 - 🔊 **Volume filter** — require volume above its moving average × a multiplier.
-- 🕒 **Session filter** — restrict entries to a session window + timezone, with optional end-of-session flatten and background shading.
-- 🛡️ **Dual stop/target engine** — switch between **ATR-scaled** and **fixed-percent** SL/TP; take-profit can be disabled.
-- 🪤 **ATR trailing stop** — configurable activation and trail distances; only ever tightens.
+- 🕒 **Session filter** — restrict entries to a session window + timezone, with optional end-of-session flatten (on the last bar inside the window) and background shading.
+- 🛡️ **Dual stop/target engine** — switch between **ATR-scaled** and **fixed-percent** SL/TP; distances are fixed at the signal bar and the stop/target are live from the fill; take-profit can be disabled.
+- 🪤 **ATR trailing stop** — configurable activation and trail distances; only ever tightens, and resets when the position reverses.
 - ↕️ **Direction toggles** — enable longs and shorts independently.
 - 📋 **Stats dashboard** (`table.new`) — net profit, win rate, profit factor, trades, max drawdown, live position, and filter status.
-- 🔔 **Six alert conditions** for broker / webhook automation.
+- 🔔 **An alert message on every order** (entries, stops, targets, end-of-session close) for broker / webhook automation.
 - 🎨 Viprasol palette (`#00ffaa` / `#ff3d71`).
 
 ## 🚀 How to install & run on TradingView
@@ -50,7 +50,7 @@
 3. Copy the full contents of [`src/viprasol_ma_cross_strategy.pine`](src/viprasol_ma_cross_strategy.pine) into the editor.
 4. Click **Add to chart**. The EMAs, entry markers, and dashboard appear immediately.
 5. Open the **Strategy Tester** panel to inspect the backtest, then click the ⚙️ gear on the strategy to tune the inputs.
-6. To automate, open **Alerts** → create an alert → choose a *Viprasol* condition and paste your webhook URL.
+6. To automate, open **Alerts** → create an alert with this strategy as the condition (order fills), set the message to `{{strategy.order.alert_message}}` and paste your webhook URL. Each fill then sends JSON such as `{"action":"buy","symbol":"AAPL","reason":"long entry"}`.
 
 > **Tip:** Filters are off by default except the HTF trend filter — turn them on one at a time and watch the dashboard to see how each affects win rate and profit factor.
 
@@ -92,7 +92,7 @@
 - [x] Percent-based SL/TP mode
 - [x] ATR trailing stop
 - [x] On-chart stats dashboard
-- [x] Expanded alert conditions
+- [x] Order-fill alert messages on every entry and exit
 - [ ] Optional pyramiding / scale-in logic
 - [ ] Break-even stop after first target
 - [ ] Multi-timeframe RSI confluence
@@ -101,7 +101,7 @@
 ## ❓ FAQ
 
 **Does this repaint?**
-The HTF trend filter uses `lookahead = barmerge.lookahead_off`, so confirmed-bar signals do not repaint. As with any strategy, the current (unconfirmed) bar can still change until it closes.
+Entries are evaluated on confirmed bars, and the HTF trend filter requests the previous HTF bar's EMA with `lookahead_on` (`ta.ema(close, len)[1]`), so historical and realtime bars use the same closed HTF value. As with any strategy, the current (unconfirmed) bar can still change until it closes.
 
 **Why are most filters off by default?**
 To keep the baseline behavior close to v0.1 and let you add confluence incrementally. Enable filters one at a time and compare the dashboard stats.
@@ -110,7 +110,7 @@ To keep the baseline behavior close to v0.1 and let you add confluence increment
 ATR adapts stop distance to current volatility (good across regimes). Percent gives fixed, predictable distances. Switch via the **Stop / target mode** input.
 
 **Can I automate live trades?**
-Yes — create a TradingView alert on any *Viprasol* alert condition and point it at your broker/webhook bridge. Always demo-test first.
+Yes — create one TradingView alert on the strategy with the message `{{strategy.order.alert_message}}` and point it at your broker/webhook bridge; every order the strategy fills sends its own JSON message. (Strategies cannot use `alertcondition()`, which only works in indicators.) Always demo-test first.
 
 **Which markets and timeframes?**
 It is market-agnostic (stocks, crypto, forex, futures). Defaults suit intraday-to-daily; retune lengths and risk for your instrument.
